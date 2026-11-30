@@ -26,10 +26,10 @@ this repository); it is not a placeholder you have to invent. To pin a different
 commit, open it on the repository's Commits page and copy the full sha — or run
 `git rev-parse HEAD` in a local clone.
 
-**Pin the full 40-character commit.** DSH's plugin manager only reports
-`update: 'git'` (and allows a hot update) for a git source pinned to a full
-commit; that pin is also what the runtime auto-update below needs. A plain
-`github:XiaoWind/dsh-cron` spec still installs, but auto-update stays off.
+**Pinning the full 40-character commit is recommended.** It makes the install
+reproducible and lets you move to an exact commit later. A plain
+`github:XiaoWind/dsh-cron` spec still installs and still checks for newer
+versions (see "Update notice" below); you always perform the update yourself.
 
 The desktop app runs `pnpm add` in its profile directory, checks this package's
 `engines.dsh` (`>=0.2.2-rc.5 <0.3.0`) against the running DSH version, and adds
@@ -44,10 +44,10 @@ back. **Restart the desktop app when prompted** for the plugin to take effect.
 ### CLI / Web
 
 ```sh
-# from GitHub, pinned to a full commit (required for auto-update)
+# from GitHub, pinned to a full commit (reproducible install)
 dsh plugin --profile web add "github:XiaoWind/dsh-cron#945c3a00b8950f1a930459f25c94a95c853b2a9b"
 
-# or install from the default branch (auto-update stays off)
+# or install from the default branch (still checks for new versions)
 dsh plugin --profile web add github:XiaoWind/dsh-cron
 ```
 
@@ -59,44 +59,42 @@ Restart the Web app after installing.
 > The plugin injects the `commands` service, so it activates only in profiles
 > that compose a command adapter — the shipped `web` profile does.
 
-## Auto-update
+## Update notice
 
-The plugin updates itself at runtime, no external script required:
+About 90 seconds after start — then every 6 hours — the plugin checks the latest
+commit on GitHub for `XiaoWind/dsh-cron`:
 
-1. About 90 seconds after start — then every 6 hours — it checks the latest
-   commit on GitHub for `XiaoWind/dsh-cron`;
-2. it reads that commit's `package.json` and only updates when `version` is
+1. it reads that commit's `package.json` and reports only when `version` is
    newer than the running one;
-3. it hot-updates the installed plugin to that commit through the DSH plugin
-   manager (a git spec pinned to the 40-char sha). Profiles with HMR enabled —
-   including the desktop app — remove and reload the plugin in place, no restart
-   needed;
-4. success or failure is reported as a session notice; a failure leaves the
-   running version untouched and the next check retries.
+2. it posts a session notice with the new version, the installed version, and
+   how to update; each version is announced once;
+3. if the new manifest declares an `engines.dsh` range that this DSH runtime does
+   not satisfy, the notice says so explicitly ("update DeepSeek Harness before
+   upgrading the plugin").
+
+**Nothing is installed automatically.** Updating stays your decision — a new
+plugin release may need a newer DSH runtime, and installing it on a client that
+was not upgraded would break the plugin outright.
 
 A failed lookup (network error, HTTP error, or an unreadable `package.json`) is
-retried after 15 minutes; a failed install waits for the next check and is
-reported with a notice.
-
-**Prerequisite**: the plugin must be installed with a full-commit spec (see
-Install). A non-pinned install never auto-updates; `/cron update` tells you how
-to reinstall.
+retried after 15 minutes. Checks try `api.github.com` (contents API) first, then
+fall back to `raw.githubusercontent.com` and `cdn.jsdelivr.net`; set
+`GITHUB_TOKEN` if you hit unauthenticated rate limits.
 
 Tune it in the profile's `cordis.patch.yml`:
 
 ```yaml
 - id: cron
   config:
-    autoUpdate: true                 # false disables the checks
+    updateCheck: true                # false disables the checks
     updateCheckIntervalMs: 21600000  # between checks (default 6 hours)
     updateInitialDelayMs: 90000      # first check (default 90 seconds)
 ```
 
-Set `DSH_PLUGIN_AUTO_UPDATE=0` to disable auto-update for all plugins. Checks
-try `api.github.com` (contents API) first, then fall back to `raw.githubusercontent.com` and `cdn.jsdelivr.net`; set `GITHUB_TOKEN` if you
-hit unauthenticated rate limits. Trigger a check manually with `/cron update`.
+Set `DSH_PLUGIN_AUTO_UPDATE=0` to disable the checks for all plugins. Trigger a
+check manually with `/cron update` (it only reports; it never installs).
 
-### Manual update (when auto-update is off)
+## Update the plugin (manual)
 
 **Desktop**: remove the plugin in the plugin manager and add it again with a
 pinned spec; restart the app afterwards.
@@ -123,7 +121,7 @@ running process does not hot-reload an installed plugin unless HMR is enabled.
 | `/cron resume` | Resume the schedule saved before a restart. |
 | `/cron` or `/cron status` | Show the running schedule. |
 | `/cron stop` | Stop the schedule. |
-| `/cron update` | Check for a plugin update now. |
+| `/cron update` | Check for a new version now (reports only, never installs). |
 | `/cron help` | Show help. |
 
 The schedule is standard **5-field cron** (minute hour day-of-month month
@@ -173,7 +171,7 @@ a bare `/cron <objective>` with no leading cron expression. The default is
 # syntax check
 node --check lib/index.js
 node --check lib/cron.js
-node --check lib/self-update.js
+node --check lib/update-check.js
 ```
 
 The plugin is a single-file ESM Cordis function plugin (`lib/index.js`) with no

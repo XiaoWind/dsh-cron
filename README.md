@@ -24,9 +24,9 @@ github:XiaoWind/dsh-cron#945c3a00b8950f1a930459f25c94a95c853b2a9b
 它、复制完整的 40 位 sha；本地克隆里执行 `git rev-parse HEAD` 也能拿到当前提交的
 sha。
 
-**请钉住完整 40 位 commit。** DSH 插件管理器只对来源固定到完整 commit 的 git
-插件报告 `update: 'git'`，并允许它热更新；这也是本插件运行时自动更新的前提
-（见下文「自动更新」）。不带 `#<sha>` 也能安装，但自动更新会保持关闭。
+**建议钉住完整 40 位 commit。** 这样每次都能装回完全相同的版本，也便于把插件
+更新到某个确定的提交。不带 `#<sha>` 也能安装，插件同样会检查新版本（见下文
+「更新提醒」）；更新操作始终由你执行。
 
 桌面版会在 profile 目录里执行 `pnpm add`，并用本包 `engines.dsh`
 （`>=0.2.2-rc.5 <0.3.0`）校验当前 DSH 版本；不兼容时拒绝安装并回滚
@@ -39,10 +39,10 @@ sha。
 ### CLI / Web 版
 
 ```sh
-# 从 GitHub 安装，并钉住完整 commit（自动更新的前提）
+# 从 GitHub 安装，并钉住完整 commit（可复现的安装）
 dsh plugin --profile web add "github:XiaoWind/dsh-cron#945c3a00b8950f1a930459f25c94a95c853b2a9b"
 
-# 也可以只用默认分支安装（自动更新保持关闭）
+# 也可以只用默认分支安装（同样会检查新版本）
 dsh plugin --profile web add github:XiaoWind/dsh-cron
 ```
 
@@ -53,39 +53,37 @@ dsh plugin --profile web add github:XiaoWind/dsh-cron
 > 本插件注入 `commands` 服务，因此只在包含命令适配器的 profile 中生效——官方
 > 自带的 `web` profile 就包含它。
 
-## 自动更新
+## 更新提醒
 
-插件自带运行时自动更新，不需要外部脚本：
+插件启动约 90 秒后，以及之后每 6 小时，会查询 GitHub 上 `XiaoWind/dsh-cron`
+的最新 commit：
 
-1. 启动约 90 秒后检查一次 GitHub 上 `XiaoWind/dsh-cron` 的最新 commit，之后每
-   6 小时检查一次；
-2. 读取该 commit 的 `package.json`，仅当 `version` 比运行中的版本新时才更新；
-3. 通过 DSH 插件管理器把安装整体热更新到该 commit（固定到 40 位 sha 的 git
-   规格）。桌面版 profile 启用 HMR，插件会被移除并以新版本重新加载，无需重启；
-4. 成功或失败都会以会话通知的形式报告；失败不会改变正在运行的版本，下一轮检查
-   会重试。
+1. 读取该 commit 的 `package.json`，仅当 `version` 比当前运行版本新时才提醒；
+2. 在会话里发一条通知：新版本号、当前版本、以及如何更新；同一版本只提醒一次；
+3. 若新版本声明的 `engines.dsh` 与当前 DSH 运行时不同（例如新版本要求更高的
+   DSH），通知会明确写出“请先升级 DeepSeek Harness，再升级插件”。
 
-检查本身失败（网络、HTTP 或读不到 `package.json`）时，15 分钟后重试；安装失败则等
-下一个检查周期，并会发一条通知说明原因。
+**它不会自动安装任何东西。** 更新始终由你决定——插件更新可能要求更新的 DSH
+运行时，自动装到未升级的客户端上会直接让插件失效。
 
-**前提**：本插件必须以固定 40 位 commit 的规格安装（见「安装」）。未固定的安装
-不会自动更新；`/cron update` 会提示重新安装的方式。
+检查本身失败（网络、HTTP、或读不到 `package.json`）时，15 分钟后重试。查询走
+`api.github.com`（contents API），失败时回退 `raw.githubusercontent.com` 与
+`cdn.jsdelivr.net`；未认证请求被限流时可设置 `GITHUB_TOKEN`。
 
 可在 profile 的 `cordis.patch.yml` 中调整：
 
 ```yaml
 - id: cron
   config:
-    autoUpdate: true                 # false 关闭自动检查
+    updateCheck: true                # false 关闭提醒
     updateCheckIntervalMs: 21600000  # 两次检查间隔（默认 6 小时）
     updateInitialDelayMs: 90000      # 启动后首次检查延迟（默认 90 秒）
 ```
 
-设置环境变量 `DSH_PLUGIN_AUTO_UPDATE=0` 可全局关闭自动更新。检查走
-`api.github.com`（contents API），失败时回退到 `raw.githubusercontent.com` 与 `cdn.jsdelivr.net`；若遇到未认证请求限流，可在环境
-中设置 `GITHUB_TOKEN`。手动触发一次检查：`/cron update`。
+设置环境变量 `DSH_PLUGIN_AUTO_UPDATE=0` 可全局关闭检查。手动检查一次：
+`/cron update`（只报告，不安装）。
 
-### 手动更新（不使用自动更新时）
+## 更新插件（手动）
 
 **桌面版**：在插件管理里移除本插件，再按固定 commit 的规格重新添加；更新后重启
 桌面应用。
@@ -111,7 +109,7 @@ dsh plugin --profile web add "github:XiaoWind/dsh-cron#<新 commit sha>"
 | `/cron resume` | 恢复重启前保存的计划。 |
 | `/cron` 或 `/cron status` | 查看当前计划。 |
 | `/cron stop` | 停止计划。 |
-| `/cron update` | 立即检查一次插件更新。 |
+| `/cron update` | 立即检查一次新版本（只报告，不安装）。 |
 | `/cron help` | 查看帮助。 |
 
 计划为标准 **5 段 cron**（分钟 小时 日 月 星期），分钟精度，按**本地时间**计
@@ -151,7 +149,7 @@ dsh plugin --profile web add "github:XiaoWind/dsh-cron#<新 commit sha>"
 # 语法检查
 node --check lib/index.js
 node --check lib/cron.js
-node --check lib/self-update.js
+node --check lib/update-check.js
 ```
 
 插件是单文件 ESM Cordis 函数插件（`lib/index.js`），无需构建步骤。它导出
