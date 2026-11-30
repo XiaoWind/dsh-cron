@@ -16,17 +16,21 @@
 在桌面版的**插件管理**里添加插件时，填 GitHub 规格（注意不是包名）：
 
 ```
-github:XiaoWind/dsh-cron#945c3a00b8950f1a930459f25c94a95c853b2a9b
+github:XiaoWind/dsh-cron
 ```
 
-`#` 后面是**真实的** 40 位 commit 哈希（上面这条就是本仓库 0.2.10 发布提交的真实
-值），不是占位符，也不用自己编。要装哪次提交，就在 GitHub 仓库的 Commits 页面点开
-它、复制完整的 40 位 sha；本地克隆里执行 `git rev-parse HEAD` 也能拿到当前提交的
-sha。
+这样会装默认分支上的最新提交，**不需要填 40 位 commit sha**，也不用自己拼哈希。
 
-**建议钉住完整 40 位 commit。** 这样每次都能装回完全相同的版本，也便于把插件
-更新到某个确定的提交。不带 `#<sha>` 也能安装，插件同样会检查新版本（见下文
-「更新提醒」）；更新操作始终由你执行。
+需要复现某个确定版本时，再在 `#` 后追加该提交的完整 40 位 sha：
+
+```
+github:XiaoWind/dsh-cron#71c7e12fa65ff4218a87d8664356fe1c04a8769f
+```
+
+这个哈希是真实值（本仓库 0.3.1 发布提交），不是占位符，也不用自己编：在 GitHub
+仓库的 Commits 页面点开某次提交、复制完整 40 位 sha，或在本地克隆里执行
+`git rev-parse HEAD`。固定 commit 只决定“装到哪个版本”，**不影响更新提醒**——
+两种装法都会检查新版本（见下文「更新提醒」），更新始终由你执行。
 
 桌面版会在 profile 目录里执行 `pnpm add`，并用本包 `engines.dsh`
 （`>=0.2.2-rc.5 <0.3.0`）校验当前 DSH 版本；不兼容时拒绝安装并回滚
@@ -39,11 +43,11 @@ sha。
 ### CLI / Web 版
 
 ```sh
-# 从 GitHub 安装，并钉住完整 commit（可复现的安装）
-dsh plugin --profile web add "github:XiaoWind/dsh-cron#945c3a00b8950f1a930459f25c94a95c853b2a9b"
-
-# 也可以只用默认分支安装（同样会检查新版本）
+# 安装默认分支上的最新提交（不需要 commit sha）
 dsh plugin --profile web add github:XiaoWind/dsh-cron
+
+# 需要可复现安装时，再钉到完整 40 位 commit
+dsh plugin --profile web add "github:XiaoWind/dsh-cron#71c7e12fa65ff4218a87d8664356fe1c04a8769f"
 ```
 
 `dsh plugin` 会把参数转发给 `web` profile 目录内的 `pnpm`，随后自动把该包加入
@@ -85,15 +89,15 @@ dsh plugin --profile web add github:XiaoWind/dsh-cron
 
 ## 更新插件（手动）
 
-**桌面版**：在插件管理里移除本插件，再按固定 commit 的规格重新添加；更新后重启
-桌面应用。
+**桌面版**：在插件管理里移除本插件，再重新添加 `github:XiaoWind/dsh-cron`（或某个
+固定 commit 的规格）；更新后重启桌面应用。
 
 **CLI / Web 版**：
 
 ```sh
 dsh plugin --profile web update dsh-cron
-# 或显式钉到新 commit
-dsh plugin --profile web add "github:XiaoWind/dsh-cron#<新 commit sha>"
+# 或重新添加最新版本（可加 #<sha> 钉到某个提交）
+dsh plugin --profile web add github:XiaoWind/dsh-cron
 ```
 
 更新后请重启应用——bundle 层在启动时组合，运行中的进程不会热更已安装的插件。

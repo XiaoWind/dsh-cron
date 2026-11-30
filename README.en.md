@@ -18,18 +18,25 @@ Add the plugin in the desktop app's plugin manager using a GitHub spec — not t
 package name:
 
 ```
-github:XiaoWind/dsh-cron#945c3a00b8950f1a930459f25c94a95c853b2a9b
+github:XiaoWind/dsh-cron
 ```
 
-The hash above is a **real** 40-character commit sha (the 0.2.10 release commit of
-this repository); it is not a placeholder you have to invent. To pin a different
-commit, open it on the repository's Commits page and copy the full sha — or run
-`git rev-parse HEAD` in a local clone.
+That installs the latest commit on the default branch. **No 40-character commit
+sha is needed**, and you do not have to assemble a hash by hand.
 
-**Pinning the full 40-character commit is recommended.** It makes the install
-reproducible and lets you move to an exact commit later. A plain
-`github:XiaoWind/dsh-cron` spec still installs and still checks for newer
-versions (see "Update notice" below); you always perform the update yourself.
+To reproduce an exact revision, append that commit's full 40-character sha after
+`#`:
+
+```
+github:XiaoWind/dsh-cron#71c7e12fa65ff4218a87d8664356fe1c04a8769f
+```
+
+The hash is a real value (the 0.3.1 release commit of this repository), not a
+placeholder, and you do not invent it: open the commit on the repository's
+Commits page and copy the full sha, or run `git rev-parse HEAD` in a local clone.
+Pinning only decides which revision is installed — it does **not** affect the
+update notice: both forms still check for newer versions (see "Update notice"
+below), and you always perform the update yourself.
 
 The desktop app runs `pnpm add` in its profile directory, checks this package's
 `engines.dsh` (`>=0.2.2-rc.5 <0.3.0`) against the running DSH version, and adds
@@ -44,11 +51,11 @@ back. **Restart the desktop app when prompted** for the plugin to take effect.
 ### CLI / Web
 
 ```sh
-# from GitHub, pinned to a full commit (reproducible install)
-dsh plugin --profile web add "github:XiaoWind/dsh-cron#945c3a00b8950f1a930459f25c94a95c853b2a9b"
-
-# or install from the default branch (still checks for new versions)
+# install the latest commit on the default branch (no commit sha needed)
 dsh plugin --profile web add github:XiaoWind/dsh-cron
+
+# for a reproducible install, pin the full 40-character commit
+dsh plugin --profile web add "github:XiaoWind/dsh-cron#71c7e12fa65ff4218a87d8664356fe1c04a8769f"
 ```
 
 The `dsh plugin` command forwards to `pnpm` inside the `web` profile directory,
@@ -96,15 +103,15 @@ check manually with `/cron update` (it only reports; it never installs).
 
 ## Update the plugin (manual)
 
-**Desktop**: remove the plugin in the plugin manager and add it again with a
-pinned spec; restart the app afterwards.
+**Desktop**: remove the plugin in the plugin manager and add it again — a plain
+`github:XiaoWind/dsh-cron` spec, or a pinned commit; restart the app afterwards.
 
 **CLI / Web**:
 
 ```sh
 dsh plugin --profile web update dsh-cron
-# or pin a specific commit explicitly
-dsh plugin --profile web add "github:XiaoWind/dsh-cron#<new commit sha>"
+# or add the latest version again (append #<sha> to pin a commit)
+dsh plugin --profile web add github:XiaoWind/dsh-cron
 ```
 
 Restart the app after updating — the bundle layer is composed at boot, so a
